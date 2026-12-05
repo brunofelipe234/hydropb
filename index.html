@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HydroPB: Explorando as Bacias Hidrográficas</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden; 
+            background-color: black;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none; /* Evita rolagem da página no celular */
+        }
+
+        /* --- TELA INICIAL --- */
+        #tela-inicial {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(135deg, rgba(0, 71, 143, 0.95), rgba(0, 162, 219, 0.95)); 
+            z-index: 4000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            backdrop-filter: blur(5px);
+            overflow-y: auto;
+        }
+
+        .conteudo-inicial {
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            max-width: 650px;
+            width: 90%;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            margin: 20px auto;
+        }
+
+        .conteudo-inicial h1 {
+            margin-top: 0;
+            font-size: 24px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.3);
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .secao {
+            margin-bottom: 20px;
+        }
+
+        .secao h2 {
+            font-size: 18px;
+            color: #b3e0ff;
+            margin-bottom: 10px;
+        }
+
+        .secao p {
+            line-height: 1.5;
+            margin: 0;
+            font-size: 15px;
+        }
+
+        .secao ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .secao li {
+            margin-bottom: 10px;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background-color: rgba(0, 0, 0, 0.15);
+            padding: 10px 15px;
+            border-radius: 8px;
+        }
+
+        #btn-iniciar {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            color: #00478f;
+            background-color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        #btn-iniciar:active {
+            transform: scale(0.98);
+        }
+
+        /* --- JOGO E CÂMERA --- */
+        #camera {
+            width: 100vw; 
+            height: 100vh;
+            overflow: hidden; 
+            position: relative;
+        }
+        
+        #mapa {
+            width: 5200px;
+            height: 3400px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            background-image: url('assets/Mapa_Paraiba_melhorado_4x.png'); 
+            background-size: 100% 100%;
+            background-repeat: no-repeat;
+            will-change: transform;
+        }
+
+        #nonequinho {
+            width: 30px;
+            height: 30px;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 10;
+            font-size: 30px; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        /* --- JOYSTICK VIRTUAL (CELULAR E NOTEBOOK) --- */
+        #joystick-zone {
+            position: fixed;
+            bottom: 30px;
+            left: 30px;
+            width: 120px;
+            height: 120px;
+            z-index: 2500;
+            touch-action: none;
+        }
+
+        #joystick-base {
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.2);
+            border: 3px solid rgba(255, 255, 255, 0.6);
+            border-radius: 50%;
+            position: relative;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            backdrop-filter: blur(4px);
+        }
+
+        #joystick-stick {
+            width: 45px;
+            height: 45px;
+            background: radial-gradient(circle, #ffcc00 0%, #e6b800 100%);
+            border: 2px solid #ffffff;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 3px 8px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
+        /* --- MARCADORES --- */
+        .marcador {
+            width: 40px;
+            height: 40px;
+            background-color: rgba(0, 162, 219, 0.6);
+            border: 3px solid #00478f;
+            border-radius: 50%;
+            position: absolute;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 0 15px rgba(0, 162, 219, 0.8);
+            animation: pulsar 2s infinite;
+        }
+
+        @keyframes pulsar {
+            0% { box-shadow: 0 0 0 0 rgba(0, 162, 219, 0.7); }
+            70% { box-shadow: 0 0 0 20px rgba(0, 162, 219, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 162, 219, 0); }
+        }
+
+        .marcador-acude {
+            position: absolute;
+            font-size: 32px;
+            transform: translate(-50%, -100%);
+            filter: drop-shadow(0px 3px 5px rgba(0, 0, 0, 0.6));
+            animation: flutuar 2s infinite ease-in-out;
+        }
+
+        @keyframes flutuar {
+            0%, 100% { transform: translate(-50%, -100%); }
+            50% { transform: translate(-50%, -115%); }
+        }
+
+        /* --- BOTÃO INSPECCIONAR --- */
+        #btn-inspecionar {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            padding: 18px 28px;
+            font-size: 18px;
+            font-weight: bold;
+            background-color: #ffcc00;
+            color: #000;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            z-index: 2500;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            touch-action: manipulation;
+        }
+
+        #btn-inspecionar:active {
+            transform: scale(0.95);
+        }
+
+        /* --- MODAL DE INFORMAÇÕES --- */
+        #modal-info {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background-color: rgba(0, 0, 0, 0.8);
+            z-index: 3000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-conteudo {
+            background: linear-gradient(135deg, #f5f7fa, #c3cfe2);
+            padding: 25px;
+            border-radius: 15px;
+            max-width: 550px;
+            width: 85%;
+            max-height: 85vh;
+            overflow-y: auto;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            color: #333;
+            -webkit-user-select: text;
+            user-select: text;
+        }
+
+        #fechar-modal {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            font-size: 32px;
+            font-weight: bold;
+            color: #333;
+            cursor: pointer;
+            padding: 5px 10px;
+        }
+
+        #modal-imagem {
+            width: 100%;
+            height: 200px;
+            object-fit: cover;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border: 2px solid #fff;
+        }
+
+        #modal-titulo {
+            margin-top: 0;
+            color: #00478f;
+            border-bottom: 2px solid #00478f;
+            padding-bottom: 8px;
+        }
+
+        #modal-descricao p {
+            margin: 8px 0;
+            font-size: 15px;
+            line-height: 1.5;
+        }
+
+        /* --- MENU SECUNDÁRIO --- */
+        .menu-container {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 2000;
+        }
+
+        .menu-container button {
+            padding: 10px 15px;
+            background-color: #0056b3;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+
+        .sub-botoes {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+            margin-left: 10px;
+        }
+
+        .modal-catalogo {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            z-index: 3500;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-catalogo-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 650px;
+            max-height: 80vh;
+            overflow-y: auto;
+            position: relative;
+            -webkit-user-select: text;
+            user-select: text;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+            font-size: 14px;
+        }
+
+        th {
+            background-color: #0056b3;
+            color: white;
+        }
+    </style>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- TELA INICIAL -->
+    <div id="tela-inicial">
+        <div class="conteudo-inicial">
+            <div class="marca-projeto">💧 Laboratório de Geografia</div>
+            <h1>HydroPB<span>Explore as águas da Paraíba</span></h1>
+            
+            <div class="secao">
+                <h2>Sua Importância</h2>
+                <p>O "HydroPB" é um projeto interativo para apresentar os principais recursos hídricos do estado da Paraíba. Explore bacias hidrográficas, rios e açudes com informações detalhadas.</p>
+            </div>
+            
+            <div class="secao">
+                <h2>Como Jogar</h2>
+                <ul>
+                    <li><span>🛸</span> <strong>Movimento:</strong> Joystick na tela (Celular) ou WASD/Setas (Notebook).</li>
+                    <li><span>⚡</span> <strong>Turbo & Zoom:</strong> Segure Shift para correr em dobro e use a roda ou botões +/− para zoom.</li>
+                    <li><span>➕</span> <strong>Seu Próprio Açude:</strong> Cadastre novos reservatórios clicando no botão ➕ do mapa ou menu.</li>
+                    <li><span>🧭</span> <strong>Bússola & Missões:</strong> Siga a bússola para explorar destinos e desbloquear medalhas!</li>
+                    <li><span>🔍</span> <strong>Inspecionar:</strong> Aproxime-se do ponto e clique na lupa ou pressione E/Enter.</li>
+                </ul>
+            </div>
+            
+            <button id="btn-iniciar"><span aria-hidden="true">🧭</span> Começar exploração</button>
+            <p class="nota-inicial">Seu progresso fica salvo neste dispositivo.</p>
+        </div>
+    </div>
+
+    <!-- MENU LATERAL -->
+    <div class="menu-container" aria-label="Menu de opções">
+        <button id="btnPrincipal" onclick="toggleMenu()"><span class="btn-icone" aria-hidden="true">☰</span> Explorar</button>
+        <div id="botoesSecundarios" class="sub-botoes">
+            <button onclick="abrirModalCriarAcude()"><span class="btn-icone" aria-hidden="true">➕</span> Adicionar meu açude</button>
+            <button onclick="abrirModal('modalConquistas')"><span class="btn-icone" aria-hidden="true">🏆</span> Conquistas</button>
+            <button onclick="abrirModal('modalAcudes')"><span class="btn-icone" aria-hidden="true">▦</span> Catálogo de açudes</button>
+            <button onclick="abrirModal('modalRefs')"><span class="btn-icone" aria-hidden="true">↗</span> Referências</button>
+            <button id="btn-filtros" type="button" onclick="alternarPainelFiltros()" aria-expanded="false"><span class="btn-icone" aria-hidden="true">◉</span> Filtros do mapa</button>
+            <div id="painel-filtros" class="painel-filtros" aria-label="Filtros de pontos no mapa">
+                <button id="filtro-bacias" class="filtro ativo" type="button" onclick="alternarFiltro('bacias')" aria-pressed="true">≈ Bacias</button>
+                <button id="filtro-acudes" class="filtro ativo" type="button" onclick="alternarFiltro('acudes')" aria-pressed="true">● Açudes</button>
+                <button id="filtro-usuario" class="filtro ativo" type="button" onclick="alternarFiltro('usuario')" aria-pressed="true">✨ Meus Açudes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAINEL DE EXPLORAÇÃO (HUD) -->
+    <section id="hud" aria-label="Progresso da expedição">
+        <div class="hud-marca">
+            <span class="hud-marca-icone" aria-hidden="true">💧</span>
+            <div><strong>HydroPB</strong><small>Expedição hídrica</small></div>
+        </div>
+        <div class="hud-progresso">
+            <div class="hud-linha"><span id="nivel-explorador">Explorador iniciante</span><strong id="contador-exploracao">0 / 0</strong></div>
+            <div class="barra-progresso" aria-hidden="true"><div id="progresso-exploracao"></div></div>
+        </div>
+        <div class="hud-acoes">
+            <button id="btn-turbo" class="hud-btn" type="button" title="Modo Turbo (Segure Shift ou clique para acelerar)">⚡ <span class="btn-texto-curto">Turbo</span></button>
+            <div class="hud-zoom-grupo" role="group" aria-label="Controle de Zoom">
+                <button id="btn-zoom-out" class="hud-btn-mini" type="button" title="Reduzir Zoom (-)">−</button>
+                <button id="btn-zoom-reset" class="hud-btn-mini hud-btn-zoom-val" type="button" title="Redefinir Zoom (100%)">100%</button>
+                <button id="btn-zoom-in" class="hud-btn-mini" type="button" title="Aumentar Zoom (+)">+</button>
+            </div>
+            <button id="btn-som" class="hud-btn-mini" type="button" title="Alternar Efeitos Sonoros">🔊</button>
+            <button id="btn-minimapa-toggle" class="hud-btn-mini" type="button" title="Alternar Radar da Paraíba">🗺️</button>
+        </div>
+    </section>
+
+    <!-- CARD DE MISSÃO COM BÚSSOLA DIRECIONAL -->
+    <aside id="card-missao" aria-live="polite">
+        <div class="card-missao-topo">
+            <div class="bussola-container" id="bussola-guia" title="Bússola apontando para o seu destino">
+                <div class="bussola-anel">
+                    <div class="bussola-norte">N</div>
+                    <div class="bussola-ponteiro" id="bussola-ponteiro">▲</div>
+                </div>
+            </div>
+            <div class="missao-info-topo">
+                <span class="rotulo-painel">Rota de exploração</span>
+                <strong id="missao-titulo">Prepare sua expedição</strong>
+            </div>
+        </div>
+        <p id="missao-texto">Comece para receber um destino.</p>
+        <div class="missao-acoes">
+            <button id="btn-nova-missao" type="button">Trocar destino</button>
+            <button id="btn-focar-missao" type="button" title="Ver localização do destino no mapa">🧭 Ver rota</button>
+        </div>
+    </aside>
+
+    <!-- BANNER DE SELEÇÃO INTERATIVA NO MAPA -->
+    <div id="banner-modo-selecao" class="banner-selecao" style="display: none;">
+        <div class="banner-selecao-conteudo">
+            <span class="banner-icone" aria-hidden="true">🎯</span>
+            <span><strong>Modo de Posicionamento:</strong> Clique em qualquer ponto do mapa para definir as coordenadas do seu açude!</span>
+            <button type="button" id="btn-cancelar-selecao" class="btn-cancelar-selecao" onclick="cancelarSelecaoNoMapa()">✕ Cancelar</button>
+        </div>
+    </div>
+
+    <div id="status-proximidade" role="status">
+        <span class="status-icone" aria-hidden="true">⌁</span><span id="texto-proximidade">Você está perto de um ponto de interesse.</span>
+    </div>
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <!-- BOTÃO DE INSPEÇÃO -->
+    <button id="btn-inspecionar" type="button" style="display: none;"><span aria-hidden="true">🔍</span> Inspecionar</button>
+
+    <!-- JOYSTICK VIRTUAL -->
+    <div id="joystick-zone">
+        <div id="joystick-base">
+            <div id="joystick-stick"></div>
+        </div>
+    </div>
+
+        <!-- MODAL DE INFORMAÇÕES DO PONTO -->
+    <div id="modal-info" style="display: none;">
+        <div class="modal-conteudo">
+            <span id="fechar-modal">&times;</span>
+            <h2 id="modal-titulo">Nome</h2>
+            <div id="modal-meta" class="modal-meta"></div>
+            <img id="modal-imagem" src="" alt="Imagem">
+            <div id="modal-descricao"></div>
+            <div id="modal-info-acoes" class="modal-info-acoes" style="display: none;"></div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CADASTRAR / EDITAR AÇUDE DO USUÁRIO -->
+    <div id="modalCriarAcude" class="modal-catalogo" style="display: none;">
+        <div class="modal-catalogo-content modal-form-acude">
+            <span class="close-btn" onclick="fecharModal('modalCriarAcude')" style="position: absolute; top: 10px; right: 15px; font-size: 24px; cursor: pointer;">&times;</span>
+            <h2 id="modal-criar-titulo">➕ Cadastrar Meu Açude</h2>
+            <p class="catalogo-subtitulo">Adicione um açude, represa, barragem ou lagoa da sua cidade ao mapa da Paraíba.</p>
+
+            <form id="form-criar-acude" onsubmit="salvarAcudeUsuario(event)">
+                <input type="hidden" id="acude-editando-id" value="">
+
+                <div class="form-grid">
+                    <div class="form-grupo">
+                        <label for="acude-nome">Nome do Açude *</label>
+                        <input type="text" id="acude-nome" required placeholder="Ex: Açude São Gonçalo, Açude Velho...">
+                    </div>
+
+                    <div class="form-grupo">
+                        <label for="acude-municipio">Município / Região *</label>
+                        <input type="text" id="acude-municipio" required placeholder="Ex: Sousa, Campina Grande, Patos, Monteiro...">
+                    </div>
+
+                    <div class="form-grupo">
+                        <label for="acude-tipo">Tipo de Reservatório</label>
+                        <select id="acude-tipo">
+                            <option value="Açude">Açude</option>
+                            <option value="Barragem">Barragem</option>
+                            <option value="Represa">Represa</option>
+                            <option value="Lago">Lago / Lagoa</option>
+                            <option value="Poço Artesiano">Poço Artesiano / Olho D'água</option>
+                        </select>
+                    </div>
+
+                    <div class="form-grupo">
+                        <label for="acude-capacidade">Capacidade (m³ ou estimada)</label>
+                        <input type="text" id="acude-capacidade" placeholder="Ex: 40.000.000 m³ ou Médio porte">
+                    </div>
+                </div>
+
+                <div class="form-grupo">
+                    <label>Localização no Mapa (Coordenadas X e Y) *</label>
+                    <div class="coordenadas-controles">
+                        <div class="inputs-coords">
+                            <input type="number" id="acude-x" placeholder="X (0 - 5200)" required min="50" max="5150">
+                            <input type="number" id="acude-y" placeholder="Y (0 - 3400)" required min="50" max="3350">
+                        </div>
+                        <button type="button" id="btn-marcar-no-mapa" class="btn-secundario" onclick="iniciarSelecaoNoMapa()">
+                            🎯 Escolher no Mapa
+                        </button>
+                        <button type="button" id="btn-usar-pos-atual" class="btn-secundario" onclick="usarPosicaoAtualParaAcude()">
+                            📍 Minha Posição Atual
+                        </button>
+                    </div>
+                    <small class="dica-campo">Clique em "Escolher no Mapa" para apontar o local exato com o mouse ou toque!</small>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-grupo">
+                        <label for="acude-icone">Ícone do Marcador</label>
+                        <select id="acude-icone">
+                            <option value="💧">💧 Gota de Água</option>
+                            <option value="📍">📍 Alfinete Dourado</option>
+                            <option value="🏞️">🏞️ Represa Natural</option>
+                            <option value="🌊">🌊 Onda Azul</option>
+                            <option value="⭐">⭐ Estrela Especial</option>
+                            <option value="⚓">⚓ Âncora</option>
+                        </select>
+                    </div>
+
+                    <div class="form-grupo">
+                        <label for="acude-cor">Cor do Marcador</label>
+                        <select id="acude-cor">
+                            <option value="#ffd600">🟡 Dourado Solar</option>
+                            <option value="#00e5ff">🔵 Turquesa Cristalina</option>
+                            <option value="#00e676">🟢 Verde Esmeralda</option>
+                            <option value="#ff6d00">🟠 Âmbar Sertão</option>
+                            <option value="#e040fb">🟣 Orquídea Real</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-grupo">
+                    <label for="acude-descricao">História, Curiosidades ou Utilidade</label>
+                    <textarea id="acude-descricao" rows="3" placeholder="Conte mais sobre o açude: quando foi construído, bacia hidrográfica, uso na agricultura, abastecimento de água ou lazer..."></textarea>
+                </div>
+
+                <div class="form-grupo">
+                    <label>Foto do Açude (Opcional)</label>
+                    <div class="imagem-upload-wrap">
+                        <input type="url" id="acude-imagem-url" placeholder="Cole o link da foto (https://...)">
+                        <div class="ou-divisor">ou</div>
+                        <label class="btn-upload-arquivo">
+                            📁 Enviar Foto do Dispositivo
+                            <input type="file" id="acude-imagem-file" accept="image/*" onchange="processarUploadFoto(event)" style="display:none;">
+                        </label>
+                    </div>
+                    <div id="preview-foto-container" style="display:none; margin-top: 10px;">
+                        <img id="preview-foto" src="" alt="Prévia da foto" style="max-height: 140px; border-radius: 10px; border: 2px solid #00b8cf;">
+                        <button type="button" onclick="removerFotoAcude()" class="btn-remover-foto">✕ Remover foto</button>
+                    </div>
+                </div>
+
+                <div class="form-acoes">
+                    <button type="button" class="btn-cancelar" onclick="fecharModal('modalCriarAcude')">Cancelar</button>
+                    <button type="submit" class="btn-salvar">💾 Salvar Açude</button>
+                </div>
+            </form>
+
+            <div class="backup-secao">
+                <span class="backup-titulo">Partilha & Backup:</span>
+                <div class="backup-botoes">
+                    <button type="button" onclick="exportarAcudesJSON()" class="btn-backup">📥 Exportar Meus Açudes (JSON)</button>
+                    <label class="btn-backup">
+                        📤 Importar Açudes (JSON)
+                        <input type="file" accept=".json" onchange="importarAcudesJSON(event)" style="display:none;">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONQUISTAS E MEDALHAS -->
+    <div id="modalConquistas" class="modal-catalogo" style="display: none;">
+        <div class="modal-catalogo-content">
+            <span class="close-btn" onclick="fecharModal('modalConquistas')" style="position: absolute; top: 10px; right: 15px; font-size: 24px; cursor: pointer;">&times;</span>
+            <h2>🏆 Conquistas da Paraíba</h2>
+            <p class="catalogo-subtitulo">Complete desafios explorando a hidrografia do estado e cadastrando novos açudes!</p>
+            
+            <div class="conquistas-progresso-total">
+                <div class="conquistas-progresso-linha">
+                    <span>Medalhas Desbloqueadas:</span>
+                    <strong id="conquistas-contador">0 / 8</strong>
+                </div>
+                <div class="barra-progresso" aria-hidden="true"><div id="barra-conquistas-progresso"></div></div>
+            </div>
+
+            <div id="grade-conquistas" class="grade-conquistas">
+                <!-- Renderizado via script.js -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE AÇUDES E LAGOS (CATÁLOGO AVANÇADO) -->
+    <div id="modalAcudes" class="modal-catalogo">
+        <div class="modal-catalogo-content">
+            <span class="close-btn" onclick="fecharModal('modalAcudes')" style="position: absolute; top: 10px; right: 15px; font-size: 24px; cursor: pointer;">&times;</span>
+            <h2>Catálogo de Açudes e Lagos</h2>
+            <p class="catalogo-subtitulo">Pesquise por município, açude ou capacidade para planejar sua rota ou viajar instantaneamente.</p>
+
+            <div class="catalogo-topo-acoes">
+                <div class="catalogo-abas" role="tablist">
+                    <button id="aba-acudes-todos" class="aba-catalogo ativa" type="button" onclick="mudarAbaCatalogo('todos')">Todos os Açudes</button>
+                    <button id="aba-acudes-oficiais" class="aba-catalogo" type="button" onclick="mudarAbaCatalogo('oficiais')">Açudes Oficiais</button>
+                    <button id="aba-acudes-usuario" class="aba-catalogo" type="button" onclick="mudarAbaCatalogo('usuario')">✨ Meus Açudes (<span id="cont-meus-acudes-aba">0</span>)</button>
+                </div>
+                <button type="button" class="btn-adicionar-catalogo" onclick="fecharModal('modalAcudes'); abrirModalCriarAcude();">
+                    ➕ Novo Açude
+                </button>
+            </div>
+
+            <input id="busca-acudes" type="search" placeholder="Buscar por município ou açude..." aria-label="Buscar açudes e lagos">
+            
+            <div class="tabela-wrap"><table>
+                <thead>
+                       <tr>
+                        <th>Município</th>
+                        <th>Nome do Açude/Lago</th>
+                        <th>Capacidade</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+                <tbody id="tabela-acudes-body">
+                </tbody>
+            </table></div>
+            <p id="contador-tabela" class="contador-tabela"></p>
+        </div>
+    </div>
+
+<!-- MODAL DE REFERÊNCIAS -->
+    <div id="modalRefs" class="modal-catalogo">
+        <div class="modal-catalogo-content">
+            <span class="close-btn" onclick="fecharModal('modalRefs')" style="position: absolute; top: 10px; right: 15px; font-size: 24px; cursor: pointer;">&times;</span>
+            <h2>Referências e Fontes</h2>
+            <ul>
+                <li><a href="https://www.aesa.pb.gov.br/" target="_blank"> AESA (Agência Executiva de Gestão das Águas do Estado da Paraíba)</a></li>
+                <li><a href="https://mapcarta.com/pt/Mapa" target="_blank">Mapcarta</a></li>
+                <li><a href="https://www.ibge.gov.br/" target="_blank">IBGE - Instituto Brasileiro de Geografia e Estatística</a></li>
+                <li><a href="https://www.researchgate.net/figure/Figura-1-Bacias-hidrograficas-do-estado-da-Paraiba_fig1_282452334" target="_blank">Bacias Hidrográficas Da paraiba</a></li>
+
+                <li><a href="https://cbhpiancopiranhasacu.org.br/a-bacia/" target="_blank">Bacias Rio Pinhas</a></li>
+                <li><a href="https://www.researchgate.net/figure/Figura-3-Mapa-de-localizacao-da-bacia-do-rio-Paraiba-A-bacia-hidrografica-do-rio_fig3_292970922" target="_blank">Bacia Rio Piranhas</a></li>
+                <li><a href="https://www.researchgate.net/figure/Figura-1-Mapa-de-localizacao-da-Bacia-hidrografica-do-rio-Mamanguape-Fonte-Autor-2017_fig1_322014443" target="_blank">Bacia Rio Manguaguape</a></li>
+                <li><a href=" https://www.geografiadaparaiba.com/post/chuvas-garantem-retorno-das-%C3%A1guas-ao-rio-curimata%C3%BA-na-para%C3%ADba" target="_blank">Bacia Rio Curimatau</a></li>
+                <li><a href="https://www.aesa.pb.gov.br/conselho-comites/comites-de-bacias/litoral-sul/" target="_blank">Bacia Rio Gramame</a></li>
+                <li><a href="https://www.aesa.pb.gov.br/assets/uploads/2024/10/21001-ETP4-RP4-N-00-01.pdf" target="_blank">Bacia Rio Curimatau</a></li>
+                <li><a href="https://www.cbhparanaiba.org.br/comunicacao/noticias/696/entrega-do-prad-fortalece-gestao-ambiental-em-abadia-dos-dourados-araxa-e-pedrinopolis" target="_blank">Bacia Rio Abdaia</a></li>
+                <li><a href="http://adcon.rn.gov.br/ACERVO/IGARN/doc/DOC000000000028900.PDF" target="_blank">Bacia Rio Guaju</a></li>
+                <li><a href="http://adcon.rn.gov.br/ACERVO/IGARN/doc/DOC000000000028901.PDF" target="_blank">Bacia Rio Jacu</a></li>
+                <li><a href="https://editorarealize.com.br/editora/anais/conidis/2017/TRABALHO_EV074_MD1_SA5_ID672_02102017093951.pdf" target="_blank">Bacia Rio Miriri</a></li>
+                <li><a href="http://adcon.rn.gov.br/ACERVO/IGARN/doc/DOC000000000028905.PDF" target="_blank">Bacia Rio</a></li>
+                <li><a href="https://www.aesa.pb.gov.br/assets/uploads/2024/10/PE_02.pdf" target="_blank">Mapa Das Bacias Hidrograficas da Paraíba</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- CÂMERA E MAPA -->
+    <div id="camera">
+        <div id="mapa">
+            <div id="nonequinho" role="img" aria-label="Rosto de explorador">
+                <span class="rosto-explorador" aria-hidden="true">
+                    <span class="cabelo-explorador"></span>
+                    <span class="chapeu-explorador"></span>
+                    <span class="olho olho-esquerdo"></span>
+                    <span class="olho olho-direito"></span>
+                    <span class="nariz-explorador"></span>
+                    <span class="sorriso-explorador"></span>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    <!-- RADAR / MINI-MAPA -->
+    <div id="minimapa-container" class="minimapa-container" aria-label="Radar cartográfico da Paraíba">
+        <div class="minimapa-header">
+            <span>🗺️ Radar PB</span>
+            <button type="button" id="btn-minimapa-fechar" onclick="alternarMinimapa()" title="Fechar radar">✕</button>
+        </div>
+        <div id="minimapa" class="minimapa" title="Clique para navegar rápido pelo estado">
+            <div id="minimapa-viewport" class="minimapa-viewport"></div>
+            <div id="minimapa-player" class="minimapa-player" title="Sua posição"></div>
+            <div id="minimapa-missao" class="minimapa-missao" title="Missão atual"></div>
+            <div id="minimapa-pontos"></div>
+        </div>
+        <div class="minimapa-legenda">
+            <span><i class="ponto-legenda player"></i> Você</span>
+            <span><i class="ponto-legenda missao"></i> Alvo</span>
+            <span><i class="ponto-legenda custom"></i> Criados</span>
+        </div>
+    </div>
+
+
+    <script src="script.js"></script>
+</body>
+</html>
+
+
+
